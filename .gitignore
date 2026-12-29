@@ -1,0 +1,7 @@
+node_modules/
+dist/
+preview-dist/
+target/
+.DS_Store
+*.log
+src-tauri/resources/engine/
