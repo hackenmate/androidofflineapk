@@ -1,4 +1,5 @@
 mod device;
+mod games;
 use device::{Device, MirrorOptions};
 use serde::Serialize;
 use std::{
@@ -222,8 +223,13 @@ async fn start_mirror(app: AppHandle, options: MirrorOptions) -> Result<MirrorSt
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("No se pudo abrir scrcpy: {e}"))?;
+        let pid = child.id();
         data.child = Some(child);
-        data.serial = Some(options.serial);
+        data.serial = Some(options.serial.clone());
+        #[cfg(windows)]
+        if options.mode == "tap" {
+            games::listen(app.clone(), pid, path, options);
+        }
         data.last_exit = None;
         update_status(&mut data)
     })

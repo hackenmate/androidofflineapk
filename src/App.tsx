@@ -1,3 +1,4 @@
+import {Games,initial,names,modes} from './Games';import {Gamepad2} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MonitorSmartphone, Smartphone, Usb, Radio, RefreshCw, CircleCheck, CircleAlert, ChevronRight, Play, Square, Settings2, Volume2, MousePointer2, ShieldCheck, Cable, Terminal, X, Check, Monitor, Info, Laptop, HelpCircle } from 'lucide-react';
 import { commands, demoDevices, demoEngine, emptySession, labels, native, type Device, type Engine, type Session } from './bridge';
@@ -17,7 +18,8 @@ function App(){
   const [fps,setFps]=useState(30);
   const [audio,setAudio]=useState(true);
   const [control,setControl]=useState(true);
-  const [panel,setPanel]=useState<'connection'|'help'|'diagnostics'>('connection');
+  const [profile,configure]=useState(initial);
+  const [panel,setPanel]=useState<'games'|'connection'|'help'|'diagnostics'>('connection');
   const [lastScan,setLastScan]=useState('');
   const [scanDone,setScanDone]=useState(false);
   const generation=useRef(0);
@@ -61,9 +63,11 @@ function App(){
     else setEngine({adb:false,scrcpy:false,detail:'Abre AndroidLink en Windows para acceder a tu teléfono.'});
   }
   async function start(){
-    if(!canStart||!current)return;mutation.current++;setBusy(true);setError('');
+    if(!canStart||!current)return;
+    if(profile.mode!=='normal'&&!control){setError('Activa Teclado y ratón para el perfil de juego.');return}
+    if(profile.mode==='tap'&&!profile.keys.length){setError('Asigna una tecla en Juegos y monitor.');return}mutation.current++;setBusy(true);setError('');
     try{
-      const result=demo?{running:true,serial:current.serial,lastExit:null}:await commands.start({serial:current.serial,maxSize,fps,audio,control});
+      const result=demo?{running:true,serial:current.serial,lastExit:null}:await commands.start({serial:current.serial,maxSize,fps,audio,control,...profile});
       mutation.current++;setSession(result);
     }catch(e){setError(errorText(e))}
     finally{setBusy(false)}
@@ -80,16 +84,18 @@ function App(){
       <div className="brand"><div className="brand-mark"><MonitorSmartphone size={23} strokeWidth={2}/></div><div>AndroidLink<span>OFFLINE</span></div></div>
       <div className="nav"><div className="nav-label">ESPACIO DE TRABAJO</div>
         <button className={panel==='connection'?'navitem active':'navitem'} onClick={()=>setPanel('connection')}><MonitorSmartphone size={19}/> Conexión <ChevronRight className="nav-arrow" size={16}/></button>
+        <button className={panel==='games'?'navitem active':'navitem'} onClick={()=>setPanel('games')}><Gamepad2 size={19}/> Juegos y monitor</button>
         <button className={panel==='diagnostics'?'navitem active':'navitem'} onClick={()=>setPanel('diagnostics')}><Terminal size={19}/> Diagnóstico <ChevronRight className="nav-arrow" size={16}/></button>
         <button className={panel==='help'?'navitem active':'navitem'} onClick={()=>setPanel('help')}><HelpCircle size={19}/> Guía de conexión <ChevronRight className="nav-arrow" size={16}/></button>
       </div>
-      <div className="sidebottom"><div className="local"><ShieldCheck size={18}/><div><strong>Privacidad local</strong><small>Sin nube ni cuenta</small></div></div><div className="version">Windows x64 <span>v0.1.0</span></div></div>
+      <div className="sidebottom"><div className="local"><ShieldCheck size={18}/><div><strong>Privacidad local</strong><small>Sin nube ni cuenta</small></div></div><div className="version">Windows x64 <span>v0.2.0</span></div></div>
     </aside>
     <main>
-      <header className="topbar"><div className="crumb">AndroidLink <ChevronRight size={14}/> <span>{panel==='connection'?'Conexión':panel==='help'?'Guía de conexión':'Diagnóstico'}</span></div><div className="top-actions"><span className={'offline-badge '+(demo?'demo-label':'')}><i/>{demo?'Modo demostración':native?'Modo local':'Vista previa'}</span><button className="quiet" onClick={toggleDemo} disabled={session.running||busy}>{demo?'Salir de demo':'Probar demo'}</button></div></header>
+      <header className="topbar"><div className="crumb">AndroidLink <ChevronRight size={14}/> <span>{panel==='connection'?'Conexión':panel==='games'?'Juegos y monitor':panel==='help'?'Guía de conexión':'Diagnóstico'}</span></div><div className="top-actions"><span className={'offline-badge '+(demo?'demo-label':'')}><i/>{demo?'Modo demostración':native?'Modo local':'Vista previa'}</span><button className="quiet" onClick={toggleDemo} disabled={session.running||busy}>{demo?'Salir de demo':'Probar demo'}</button></div></header>
       <div className="content">
         {demo&&<div className="notice demo"><Info size={18}/><span><strong>Demostración:</strong> los teléfonos y la sesión son simulados. No se envían órdenes a ningún equipo.</span></div>}
         {error&&<div role="alert" className="notice error"><CircleAlert size={18}/><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={16}/></button></div>}
+        {panel==='games'&&<Games p={profile} set={configure} back={()=>setPanel('connection')} locked={busy||session.running}/>}
         {panel==='connection'&&<>
           <div className="page-head"><div><h1>Tu Android en tu PC</h1><p>Conecta, visualiza y controla tu dispositivo.</p></div><button className="secondary" onClick={scan} disabled={busy||(!native&&!demo)}><RefreshCw size={17} className={busy?'spin':''}/>{busy?'Procesando…':'Buscar dispositivos'}</button></div>
           <div className="workspace">
@@ -105,7 +111,7 @@ function App(){
                 {!native&&!demo&&<small>Usa Probar demo para explorar la interfaz.</small>}
                 {session.lastExit&&!session.running&&<div className="session-message">{session.lastExit}</div>}
               </div>
-              <div className="stage-foot"><span><Cable size={15}/> USB</span><span><ShieldCheck size={15}/> Sin servidores externos</span><span>{demo?'Simulación':session.running?'Ventana independiente':'Sin captura'}</span></div>
+              <button className="quiet" onClick={()=>setPanel('games')}><Gamepad2 size={17}/>{names[modes.indexOf(profile.mode)]} · {profile.view==='full'?'Pantalla completa':profile.view==='auto'?'Ventana automática':profile.view+' px'}</button><div className="stage-foot"><span><Cable size={15}/> USB</span><span><ShieldCheck size={15}/> Sin servidores externos</span><span>{demo?'Simulación':session.running?'Ventana independiente':'Sin captura'}</span></div>
             </section>
             <div className="rightcol">
               <section className="card devices">
@@ -131,7 +137,7 @@ function App(){
           <div className="diagnostic-grid">{[{label:'ADB',status:engine.adb,desc:'Detección de dispositivos'},{label:'scrcpy',status:engine.scrcpy,desc:'Motor de pantalla'},{label:'Dispositivos',status:devices.some(d=>d.state==='device'),desc:devices.length+' detectados'},{label:'Sesión',status:session.running,desc:session.running?'Proceso activo':'Inactiva'}].map(d=><article className="card diag" key={d.label}><span>{d.label}</span>{d.status?<CircleCheck className="mint" size={26}/>:<CircleAlert className="muted" size={26}/>}<strong>{d.status?'Disponible':'No activo'}</strong><small>{d.desc}</small></article>)}</div>
           <section className="card diagnostic-table"><h2>Dispositivos detectados</h2>{devices.length?<table><thead><tr><th>Modelo</th><th>Identificador</th><th>Estado</th><th>Transporte</th></tr></thead><tbody>{devices.map(d=><tr key={d.serial}><td>{d.model}</td><td>{d.serial}</td><td>{labels[d.state]??d.state}</td><td>{d.transport}</td></tr>)}</tbody></table>:<p>No hay resultados del escaneo. Conecta el dispositivo y actualiza.</p>}<div className="notice inline"><Radio size={18}/>{engine.detail}</div>{session.lastExit&&<p>Última sesión: {session.lastExit}</p>}</section></>}
       </div>
-      <footer><span>AndroidLink Offline • Fase 1</span><span>Conexión USB · Motor scrcpy 5.2</span></footer>
+      <footer><span>AndroidLink Offline • Fase 2</span><span>Conexión USB · Motor scrcpy 5.2</span></footer>
     </main>
   </div>
 }

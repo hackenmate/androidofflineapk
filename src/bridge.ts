@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 export type Device = { serial: string; state: string; model: string; transport: string };
 export type Engine = { adb:boolean; scrcpy:boolean; detail:string };
 export type Session = { running:boolean; serial:string|null; lastExit:string|null };
-export type Options = { serial:string; maxSize:number; fps:number; audio:boolean; control:boolean };
+export type Options = import("./Games").Profile & { serial:string; maxSize:number; fps:number; audio:boolean; control:boolean };
 export const emptySession:Session={ running:false, serial:null, lastExit:null };
 export const native = Boolean((window as Window & {__TAURI_INTERNALS__?:unknown}).__TAURI_INTERNALS__);
 export const demoDevices: Device[] = [

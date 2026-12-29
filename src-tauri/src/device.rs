@@ -64,12 +64,24 @@ pub fn parse_devices(output: &str) -> Vec<Device> {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Key {
+    pub code: u8,
+    pub x: u32,
+    pub y: u32,
+}
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct MirrorOptions {
     pub serial: String,
     pub max_size: u32,
     pub fps: u32,
     pub audio: bool,
     pub control: bool,
+    pub view: String,
+    pub mode: String,
+    pub keys: Vec<Key>,
+    pub width: u32,
+    pub height: u32,
 }
 pub fn mirror_args(opts: &MirrorOptions) -> Result<Vec<String>, String> {
     if !valid_serial(&opts.serial)
@@ -88,6 +100,35 @@ pub fn mirror_args(opts: &MirrorOptions) -> Result<Vec<String>, String> {
         "--window-title".into(),
         "AndroidLink | Pantalla".into(),
     ];
+    match opts.view.as_str() {
+        "auto" => {}
+        "full" => args.push("--fullscreen".into()),
+        "720" | "900" | "1080" => args.push(format!("--window-height={}", opts.view)),
+        _ => return Err("Vista inválida".into()),
+    }
+    match opts.mode.as_str() {
+        "normal" => {}
+        "pad" if opts.control => args.push("--gamepad=uhid".into()),
+        "keyboard" if opts.control => args.push("--keyboard=uhid".into()),
+        "tap"
+            if opts.control
+                && (1..=24).contains(&opts.keys.len())
+                && opts.width <= 16384
+                && opts.height <= 16384 =>
+        {
+            for (i, k) in opts.keys.iter().enumerate() {
+                if !(k.code == 32 || k.code.is_ascii_uppercase() || k.code.is_ascii_digit())
+                    || k.x >= opts.width
+                    || k.y >= opts.height
+                    || opts.keys[..i].iter().any(|b| b.code == k.code)
+                {
+                    return Err("Mapa de teclas inválido".into());
+                }
+            }
+            args.push("--keyboard=disabled".into());
+        }
+        _ => return Err("Activa el control y configura el perfil de juego.".into()),
+    }
     if !opts.audio {
         args.push("--no-audio".into());
     }
@@ -123,6 +164,11 @@ mod tests {
             fps: 30,
             audio: false,
             control: false,
+            view: "auto".into(),
+            mode: "normal".into(),
+            keys: vec![],
+            width: 0,
+            height: 0,
         };
         let args = mirror_args(&o).unwrap();
         assert!(args.contains(&"--no-audio".into()));
@@ -133,4 +179,32 @@ mod tests {
         o.fps = 999;
         assert!(mirror_args(&o).is_err());
     }
+}
+
+#[test]
+fn gaming() {
+    let mut o = MirrorOptions {
+        serial: "USB1".into(),
+        max_size: 0,
+        fps: 60,
+        audio: true,
+        control: true,
+        view: "full".into(),
+        mode: "tap".into(),
+        keys: vec![Key {
+            code: 65,
+            x: 55,
+            y: 12,
+        }],
+        width: 100,
+        height: 60,
+    };
+    let a = mirror_args(&o).unwrap();
+    assert!(a.contains(&"--fullscreen".into()) && a.contains(&"--keyboard=disabled".into()));
+    o.keys[0].x = 100;
+    assert!(mirror_args(&o).is_err());
+    o.mode = "pad".into();
+    assert!(mirror_args(&o).unwrap().contains(&"--gamepad=uhid".into()));
+    o.control = false;
+    assert!(mirror_args(&o).is_err());
 }

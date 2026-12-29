@@ -29,9 +29,26 @@ try {
  await page.getByRole('button',{name:'Abrir pantalla'}).click();
  await page.getByRole('heading',{name:'Pantalla iniciada'}).waitFor();
  const called=await page.evaluate(()=>window.calls.find(c=>c.name==='start_mirror'));
- assert.deepEqual(called.args.options,{serial:'MOCK-123',maxSize:720,fps:60,audio:false,control:false});
+ assert.deepEqual(called.args.options,{serial:'MOCK-123',maxSize:720,fps:60,audio:false,control:false,mode:'normal',view:'auto',keys:[],width:0,height:0});
  await page.getByRole('button',{name:'Cerrar sesión'}).click();
  await page.getByRole('heading',{name:'Listo para iniciar'}).waitFor();
  assert(await page.evaluate(()=>window.calls.some(c=>c.name==='stop_mirror')));
+
+ await page.getByText('Juegos y monitor',{exact:true}).first().click()
+ await page.getByRole('button',{name:'Teclas táctiles'}).click()
+ await page.getByLabel('Vista en el monitor',{exact:false}).selectOption('full')
+ await page.getByLabel('Captura del juego').setInputFiles('src-tauri/icons/128x128.png')
+ await page.getByLabel('Tecla',{exact:true}).selectOption('65')
+ await page.locator('.board').click({position:{x:431,y:431}})
+ await page.getByText('Guardar perfil').click()
+ await page.getByText('Restablecer').click()
+ await page.setViewportSize({width:1000,height:700})
+ await page.getByText('Cargar perfil').click()
+ await page.getByText('Volver al dispositivo').click()
+ await page.getByLabel('Teclado y ratón').check()
+ await page.getByRole('button',{name:'Abrir pantalla'}).click()
+ await page.getByText('Pantalla iniciada').waitFor()
+ const opts=await page.evaluate(()=>window.calls.filter(c=>c.name==='start_mirror').at(-1).args.options)
+ assert.equal(opts.view,'full');assert.equal(opts.mode,'tap');assert.deepEqual(opts.keys,[{code:65,x:64,y:64}])
  console.log('PASS: native IPC mocked: scan, authorization, exact typed options, start and stop.');
 } finally { await browser.close(); }
