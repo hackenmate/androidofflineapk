@@ -1,3 +1,5 @@
+mod backup;
+mod library;
 mod device;
 mod games;
 use device::{Device, MirrorOptions};
@@ -268,7 +270,11 @@ pub fn run() {
             scan_devices,
             mirror_status,
             start_mirror,
-            stop_mirror
+            stop_mirror,
+            library::hardware,
+            library::installed,
+            library::import_game,
+            library::open_library
         ])
         .build(tauri::generate_context!())
         .expect("No se pudo iniciar AndroidLink")
@@ -281,3 +287,4 @@ pub fn run() {
             }
         });
 }
+
