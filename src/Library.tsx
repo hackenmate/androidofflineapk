@@ -65,7 +65,7 @@ export function Library({device,demo,system,locked,back}:{device?:Device,demo:bo
  <label><input type="checkbox" checked={saves} disabled={working} onChange={e=>setSaves(e.target.checked)}/> Partidas accesibles</label>
  <button className="primary" disabled={!selected||working||(!apk&&!saves)} onClick={copy}>Importar a esta PC</button></>}
  <div role="status" aria-live="polite">{status}</div>
- <p>Se buscan mundos externos de Minecraft y carpetas saves, Saves o Saved/SaveGames. Los datos privados y las licencias quedan en el teléfono. Esta fase guarda respaldos y todavía no ejecuta juegos.</p>
+ <p>Se buscan mundos externos de Minecraft y carpetas saves, Saves o Saved/SaveGames. Los datos privados y las licencias quedan en el teléfono. Para abrir una copia compatible, usa Android virtual.</p>
  <button className="secondary" disabled={!native||demo||working} onClick={()=>invoke('open_library').catch(e=>show(String(e)))}>Abrir carpeta de copias</button>
  </section></div>
 }

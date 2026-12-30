@@ -1,3 +1,5 @@
+mod virtual_core;
+mod android_vm;
 mod backup;
 mod library;
 mod device;
@@ -274,7 +276,10 @@ pub fn run() {
             library::hardware,
             library::installed,
             library::import_game,
-            library::open_library
+            library::open_library,
+            android_vm::vm_status,
+            android_vm::vm_boot,
+            android_vm::vm_game
         ])
         .build(tauri::generate_context!())
         .expect("No se pudo iniciar AndroidLink")

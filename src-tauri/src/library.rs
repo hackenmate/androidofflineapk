@@ -1,13 +1,13 @@
 use super::*;
 static COPYING: Mutex<()> = Mutex::new(());
-fn folder(app: &AppHandle) -> Result<PathBuf, String> {
+pub(super) fn folder(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join("Biblioteca"))
 }
-fn run(mut cmd: Command, seconds: u64) -> Result<String, String> {
+pub(super) fn run(mut cmd: Command, seconds: u64) -> Result<String, String> {
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -22,10 +22,14 @@ fn run(mut cmd: Command, seconds: u64) -> Result<String, String> {
             let err = stderr.join().unwrap_or_default();
             if !s.success() {
                 return Err(format!(
-                    "No se pudo completar la operación. Revisa el acceso USB y el espacio libre. {}",
+                    "No se pudo completar la operación. {} {}",
                     String::from_utf8_lossy(&err)
                         .chars()
                         .take(200)
+                        .collect::<String>(),
+                    String::from_utf8_lossy(&out)
+                        .chars()
+                        .take(300)
                         .collect::<String>()
                 ));
             }

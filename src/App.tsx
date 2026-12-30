@@ -1,3 +1,4 @@
+import {Virtual} from './Virtual';import {MonitorPlay} from 'lucide-react';
 import {Library,usePC} from './Library';import {FolderDown} from 'lucide-react';
 import {Games,initial,names,modes} from './Games';import {Gamepad2} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ function App(){
   const {maxSize,fps}=profile;
   const setMaxSize=(maxSize:number)=>configure({...profile,maxSize});
   const setFps=(fps:number)=>configure({...profile,fps});
-  const [panel,setPanel]=useState<'library'|'games'|'connection'|'help'|'diagnostics'>('connection');
+  const [panel,setPanel]=useState<'virtual'|'library'|'games'|'connection'|'help'|'diagnostics'>('connection');
   const [lastScan,setLastScan]=useState('');
   const [scanDone,setScanDone]=useState(false);
   const generation=useRef(0);
@@ -89,17 +90,19 @@ function App(){
       <div className="nav"><div className="nav-label">ESPACIO DE TRABAJO</div>
         <button className={panel==='connection'?'navitem active':'navitem'} onClick={()=>setPanel('connection')}><MonitorSmartphone size={19}/> Conexión <ChevronRight className="nav-arrow" size={16}/></button>
         <button className={panel==='library'?'navitem active':'navitem'} onClick={()=>setPanel('library')}><FolderDown size={19}/> Biblioteca USB</button>
+        <button className={panel==='virtual'?'navitem active':'navitem'} onClick={()=>setPanel('virtual')}><MonitorPlay size={19}/> Android virtual</button>
         <button className={panel==='games'?'navitem active':'navitem'} onClick={()=>setPanel('games')}><Gamepad2 size={19}/> Juegos y monitor</button>
         <button className={panel==='diagnostics'?'navitem active':'navitem'} onClick={()=>setPanel('diagnostics')}><Terminal size={19}/> Diagnóstico <ChevronRight className="nav-arrow" size={16}/></button>
         <button className={panel==='help'?'navitem active':'navitem'} onClick={()=>setPanel('help')}><HelpCircle size={19}/> Guía de conexión <ChevronRight className="nav-arrow" size={16}/></button>
       </div>
-      <div className="sidebottom"><div className="local"><ShieldCheck size={18}/><div><strong>Privacidad local</strong><small>Sin nube ni cuenta</small></div></div><div className="version">Windows x64 <span>2.0 · Fase 1</span></div></div>
+      <div className="sidebottom"><div className="local"><ShieldCheck size={18}/><div><strong>Privacidad local</strong><small>Sin nube ni cuenta</small></div></div><div className="version">Windows x64 <span>2.0 · Fase 2</span></div></div>
     </aside>
     <main>
-      <header className="topbar"><div className="crumb">AndroidLink <ChevronRight size={14}/> <span>{panel==='connection'?'Conexión':panel==='games'?'Juegos y monitor':panel==='library'?'Biblioteca USB':panel==='help'?'Guía de conexión':'Diagnóstico'}</span></div><div className="top-actions"><span className={'offline-badge '+(demo?'demo-label':'')}><i/>{demo?'Modo demostración':native?'Modo local':'Vista previa'}</span><button className="quiet" onClick={toggleDemo} disabled={session.running||busy}>{demo?'Salir de demo':'Probar demo'}</button></div></header>
+      <header className="topbar"><div className="crumb">AndroidLink <ChevronRight size={14}/> <span>{panel==='connection'?'Conexión':panel==='games'?'Juegos y monitor':panel==='virtual'?'Android virtual':panel==='library'?'Biblioteca USB':panel==='help'?'Guía de conexión':'Diagnóstico'}</span></div><div className="top-actions"><span className={'offline-badge '+(demo?'demo-label':'')}><i/>{demo?'Modo demostración':native?'Modo local':'Vista previa'}</span><button className="quiet" onClick={toggleDemo} disabled={session.running||busy}>{demo?'Salir de demo':'Probar demo'}</button></div></header>
       <div className="content">
         {demo&&<div className="notice demo"><Info size={18}/><span><strong>Demostración:</strong> los teléfonos y la sesión son simulados. No se envían órdenes a ningún equipo.</span></div>}
         {error&&<div role="alert" className="notice error"><CircleAlert size={18}/><span>{error}</span><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={16}/></button></div>}
+        <Virtual active={panel==='virtual'} enabled={native&&!demo} ram={system.pc?.ram||0} usb={()=>setPanel('library')}/>
         <div hidden={panel!=='library'}><Library key={String(demo)+selected} device={current} system={system} demo={demo} locked={busy||session.running} back={()=>setPanel('connection')}/></div>
         {panel==='games'&&<Games p={profile} set={configure} back={()=>setPanel('connection')} locked={busy||session.running}/>}
         {panel==='connection'&&<>
