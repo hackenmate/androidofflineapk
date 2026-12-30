@@ -75,6 +75,10 @@ pub struct MirrorOptions {
     pub serial: String,
     pub max_size: u32,
     pub fps: u32,
+    pub wide: String,
+    pub pkg: String,
+    pub rate: u32,
+    pub codec: String,
     pub audio: bool,
     pub control: bool,
     pub view: String,
@@ -86,7 +90,9 @@ pub struct MirrorOptions {
 pub fn mirror_args(opts: &MirrorOptions) -> Result<Vec<String>, String> {
     if !valid_serial(&opts.serial)
         || ![720, 1080, 1440, 0].contains(&opts.max_size)
-        || ![30, 60].contains(&opts.fps)
+        || ![30, 60, 90, 120].contains(&opts.fps)
+        || ![8, 12, 16, 20, 32].contains(&opts.rate)
+        || !matches!(opts.codec.as_str(), "h264" | "h265")
     {
         return Err("Identificador o configuración no permitida.".into());
     }
@@ -100,6 +106,22 @@ pub fn mirror_args(opts: &MirrorOptions) -> Result<Vec<String>, String> {
         "--window-title".into(),
         "AndroidLink | Pantalla".into(),
     ];
+    args.push(format!("--video-codec={}", opts.codec));
+    args.push(format!("--video-bit-rate={}M", opts.rate));
+    if !opts.wide.is_empty() {
+        if !opts.control || opts.mode == "tap"
+            || !matches!(opts.wide.as_str(), "1280x720" | "1920x1080" | "2560x1440")
+            || opts.pkg.len() > 255 || !opts.pkg.contains('.')
+            || !opts.pkg.split('.').all(|part| {
+                part.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                    && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            })
+        {
+            return Err("Revisa el paquete y el modo de pantalla horizontal.".into());
+        }
+        args.push(format!("--new-display={}", opts.wide));
+        args.push(format!("--start-app={}", opts.pkg));
+    }
     match opts.view.as_str() {
         "auto" => {}
         "full" => args.push("--fullscreen".into()),
@@ -108,6 +130,10 @@ pub fn mirror_args(opts: &MirrorOptions) -> Result<Vec<String>, String> {
     }
     match opts.mode.as_str() {
         "normal" => {}
+        "pc" if opts.control => {
+            args.push("--keyboard=uhid".into());
+            args.push("--mouse=uhid".into());
+        }
         "pad" if opts.control => args.push("--gamepad=uhid".into()),
         "keyboard" if opts.control => args.push("--keyboard=uhid".into()),
         "tap"
@@ -162,6 +188,10 @@ mod tests {
             serial: "abc".into(),
             max_size: 1080,
             fps: 30,
+            wide: String::new(),
+            pkg: String::new(),
+            rate: 20,
+            codec: "h264".into(),
             audio: false,
             control: false,
             view: "auto".into(),
@@ -187,6 +217,10 @@ fn gaming() {
         serial: "USB1".into(),
         max_size: 0,
         fps: 60,
+        wide: String::new(),
+        pkg: String::new(),
+        rate: 20,
+        codec: "h264".into(),
         audio: true,
         control: true,
         view: "full".into(),
@@ -205,6 +239,21 @@ fn gaming() {
     assert!(mirror_args(&o).is_err());
     o.mode = "pad".into();
     assert!(mirror_args(&o).unwrap().contains(&"--gamepad=uhid".into()));
+    o.mode = "pc".into();
+    o.wide = "1920x1080".into();
+    o.pkg = "com.mojang.minecraftpe".into();
+    o.fps = 120;
+    let args = mirror_args(&o).unwrap();
+    for flag in ["--keyboard=uhid", "--mouse=uhid", "--new-display=1920x1080",
+                 "--video-bit-rate=20M", "--start-app=com.mojang.minecraftpe"] {
+        assert!(args.iter().any(|v| v == flag));
+    }
+    o.pkg = "com.bad;exit".into();
+    assert!(mirror_args(&o).is_err());
+    o.pkg = "com.example.game".into();
+    o.mode = "tap".into();
+    assert!(mirror_args(&o).is_err());
+    o.mode = "pc".into();
     o.control = false;
     assert!(mirror_args(&o).is_err());
 }

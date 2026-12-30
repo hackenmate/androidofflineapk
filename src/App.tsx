@@ -14,11 +14,12 @@ function App(){
   const [session,setSession]=useState<Session>(emptySession);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [maxSize,setMaxSize]=useState(1080);
-  const [fps,setFps]=useState(30);
   const [audio,setAudio]=useState(true);
   const [control,setControl]=useState(true);
   const [profile,configure]=useState(initial);
+  const {maxSize,fps}=profile;
+  const setMaxSize=(maxSize:number)=>configure({...profile,maxSize});
+  const setFps=(fps:number)=>configure({...profile,fps});
   const [panel,setPanel]=useState<'games'|'connection'|'help'|'diagnostics'>('connection');
   const [lastScan,setLastScan]=useState('');
   const [scanDone,setScanDone]=useState(false);
@@ -64,10 +65,11 @@ function App(){
   }
   async function start(){
     if(!canStart||!current)return;
-    if(profile.mode!=='normal'&&!control){setError('Activa Teclado y ratón para el perfil de juego.');return}
+    if(profile.wide&&!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(profile.pkg)){setError('Indica el paquete de la app en Juegos y monitor.');return}
+    if((profile.wide||profile.mode!=='normal')&&!control){setError('Activa Teclado y ratón para el perfil de juego.');return}
     if(profile.mode==='tap'&&!profile.keys.length){setError('Asigna una tecla en Juegos y monitor.');return}mutation.current++;setBusy(true);setError('');
     try{
-      const result=demo?{running:true,serial:current.serial,lastExit:null}:await commands.start({serial:current.serial,maxSize,fps,audio,control,...profile});
+      const result=demo?{running:true,serial:current.serial,lastExit:null}:await commands.start({serial:current.serial,audio,control,...profile});
       mutation.current++;setSession(result);
     }catch(e){setError(errorText(e))}
     finally{setBusy(false)}
@@ -121,8 +123,8 @@ function App(){
               </section>
               <section className="card quality">
                 <div className="card-title"><h2>Configuración de pantalla</h2><Settings2 size={18}/></div>
-                <label className="field">Resolución máxima<select value={maxSize} onChange={e=>setMaxSize(Number(e.target.value))} disabled={session.running||busy}><option value={720}>720 px · Ligera</option><option value={1080}>1080 px · Equilibrada</option><option value={1440}>1440 px · Alta</option><option value={0}>Original</option></select></label>
-                <div className="field">Fotogramas por segundo<div className="segmented">{[30,60].map(n=><button key={n} aria-pressed={fps===n} className={fps===n?'chosen':''} disabled={session.running||busy} onClick={()=>setFps(n)}>{n} FPS</button>)}</div></div>
+                <label className="field">Lado mayor del video<select value={maxSize} onChange={e=>setMaxSize(Number(e.target.value))} disabled={session.running||busy}><option value={720}>720 px · Ligera</option><option value={1080}>1080 px · Equilibrada</option><option value={1440}>1440 px · Alta</option><option value={0}>Original</option></select></label>
+                <div className="field">Fotogramas por segundo<div className="segmented" style={{display:"grid",gridTemplateColumns:"1fr 1fr"}}>{[30,60,90,120].map(n=><button key={n} aria-pressed={fps===n} className={fps===n?'chosen':''} disabled={session.running||busy} onClick={()=>setFps(n)}>{n} FPS</button>)}</div></div>
                 <label className="switch-row"><Volume2 size={18}/><span><strong>Audio</strong><small>Android 11 o superior</small></span><input type="checkbox" checked={audio} onChange={e=>setAudio(e.target.checked)} disabled={session.running||busy}/></label>
                 <label className="switch-row"><MousePointer2 size={18}/><span><strong>Teclado y ratón</strong><small>Control interactivo</small></span><input type="checkbox" checked={control} onChange={e=>setControl(e.target.checked)} disabled={session.running||busy}/></label>
               </section>
