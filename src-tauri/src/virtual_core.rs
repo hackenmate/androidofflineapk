@@ -223,7 +223,24 @@ pub fn restore(g: &Game, adb: &mut Adb) -> R<String> {
         if adb(&["shell", &check])?.trim() != "free" {
             continue;
         }
-        adb(&["push", src.to_str().ok_or("Ruta inválida")?, &stage])?;
+        // Android 14 may reject directories created by the ADB sync service under Android/data.
+        let local = src.to_str().ok_or("Ruta inválida")?;
+        let temp = adb(&["shell", "mktemp", "-d", "/data/local/tmp/androidlink.XXXXXXXX"])?;
+        let temp = temp.trim();
+        if !temp.strip_prefix("/data/local/tmp/androidlink.").is_some_and(|suffix|
+            suffix.len() == 8 && suffix.bytes().all(|b| b.is_ascii_alphanumeric())) {
+            return Err("Ruta temporal inesperada en Android.".into());
+        }
+        let payload = format!("{temp}/save");
+        let transfer = (|| -> R<()> {
+            adb(&["push", local, &payload])?;
+            adb(&["shell", "mkdir", &stage])?;
+            adb(&["shell", "cp", "-R", &format!("{payload}/."), &stage])?;
+            Ok(())
+        })();
+        let cleanup = adb(&["shell", "rm", "-rf", temp]);
+        transfer?;
+        cleanup?;
         adb(&["shell", "mv", "-nT", &stage, dest])?;
         adb(&["shell", "test", "!", "-e", &stage])?;
         n += 1;
