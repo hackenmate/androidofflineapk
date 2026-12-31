@@ -2,7 +2,7 @@ name: Prueba de Android virtual
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fase-2-android-virtual]
     paths: ['tests/virtual/**', 'src-tauri/src/virtual_core.rs', '.github/workflows/virtual.yml']
 permissions:
   contents: read
