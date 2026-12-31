@@ -50,14 +50,24 @@ fn main() {
     assert!(!game.saves.is_empty());
     adb(&["uninstall", pkg]).unwrap();
     println!("{}", virtual_core::play(&game, &mut adb).unwrap());
-    std::thread::sleep(std::time::Duration::from_secs(2));
+    let mut screen = String::new();
+    let mut visible = false;
+    for _ in 0..6 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        adb(&["shell", "rm", "-f", "/sdcard/window.xml"]).unwrap();
+        if adb(&["shell", "uiautomator", "dump", "/sdcard/window.xml"]).is_err() {
+            continue;
+        }
+        screen = adb(&["shell", "cat", "/sdcard/window.xml"]).unwrap_or_default();
+        visible = screen.split("<node ").any(|node| {
+            let attrs = node.split('>').next().unwrap_or_default();
+            attrs.contains("package=\"pe.androidlink.taptest\"")
+                && attrs.to_ascii_lowercase().contains("text=\"pulso 0\"")
+        });
+        if visible { break; }
+    }
+    assert!(visible, "Pulso no apareció: {screen}");
     adb(&["shell", "pidof", pkg]).unwrap();
-    adb(&["shell", "uiautomator", "dump", "/sdcard/window.xml"]).unwrap();
-    assert!(
-        adb(&["shell", "cat", "/sdcard/window.xml"])
-            .unwrap()
-            .contains("Pulso 0")
-    );
     adb(&["shell", "am", "force-stop", pkg]).unwrap();
     println!("{}", virtual_core::restore(&game, &mut adb).unwrap());
     assert_eq!(
